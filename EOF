@@ -1,0 +1,19 @@
+pub fn is_healthy(expected: u16, actual: u16) -> bool {
+	expeted == actual
+}
+
+#[cfg(test)]
+mod tests{
+	use super::*;
+
+	#[test]
+	fn healthy_when_status_matches(){
+		assert!(is_healthy(200, 200));
+	}
+	#[test]
+	fn unhealthy_when_status_differs(){
+		assert!(!is_healthy(200,503));
+	}
+}
+EOF
+
