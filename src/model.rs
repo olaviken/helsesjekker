@@ -16,3 +16,4 @@ pub enum Outcome {
     UnexpectedStatus(u16),
     Failed(String),
 }
+
