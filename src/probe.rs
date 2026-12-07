@@ -6,6 +6,10 @@ use reqwest::{redirect::Policy, Client};
 
 use crate::model::{classify, CheckResult, Outcome, ProbeError, Target};
 
+/// Sendes som `User-Agent` hvis konfigurasjonen ikke setter en egen.
+/// Enkelte tjenester (f.eks. Wikipedia) avviser forespørsler uten.
+pub const DEFAULT_USER_AGENT: &str = concat!("helsesjekker/", env!("CARGO_PKG_VERSION"));
+
 pub trait Probe {
     fn probe(&self, target: &Target) -> impl Future<Output = CheckResult> + Send;
 }
@@ -18,7 +22,16 @@ pub struct HttpProbe {
 
 impl HttpProbe {
     pub fn new(timeout: Duration, slow_after: Duration) -> Result<Self, reqwest::Error> {
+        Self::with_user_agent(timeout, slow_after, DEFAULT_USER_AGENT)
+    }
+
+    pub fn with_user_agent(
+        timeout: Duration,
+        slow_after: Duration,
+        user_agent: &str,
+    ) -> Result<Self, reqwest::Error> {
         let client = Client::builder()
+            .user_agent(user_agent)
             .timeout(timeout)
             .redirect(Policy::none())
             .build()?;
@@ -81,7 +94,10 @@ fn map_error(err: reqwest::Error) -> ProbeError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use wiremock::{matchers::method, Mock, MockServer, ResponseTemplate};
+    use wiremock::{
+        matchers::{header, method},
+        Mock, MockServer, ResponseTemplate,
+    };
 
     fn probe_with(timeout_ms: u64, slow_ms: u64) -> HttpProbe {
         HttpProbe::new(Duration::from_millis(timeout_ms), Duration::from_millis(slow_ms)).unwrap()
@@ -154,5 +170,54 @@ mod tests {
             result.outcome,
             Outcome::Unreachable { error: ProbeError::Connect(_) }
         ));
+    }
+
+    #[tokio::test]
+    async fn sends_default_user_agent() {
+        let server = MockServer::start().await;
+        // Uten riktig header svarer mock-serveren 404, og testen feiler.
+        Mock::given(method("GET"))
+            .and(header("user-agent", DEFAULT_USER_AGENT))
+            .respond_with(ResponseTemplate::new(200))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let target = Target { url: server.uri(), expected: 200 };
+        let result = probe_with(2000, 1000).probe(&target).await;
+
+        assert_eq!(result.outcome, Outcome::Healthy { code: 200 });
+    }
+
+    #[tokio::test]
+    async fn sends_custom_user_agent() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(header("user-agent", "min-sjekk/9.9 (kontakt: test@example.com)"))
+            .respond_with(ResponseTemplate::new(200))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let probe = HttpProbe::with_user_agent(
+            Duration::from_millis(2000),
+            Duration::from_millis(1000),
+            "min-sjekk/9.9 (kontakt: test@example.com)",
+        )
+        .unwrap();
+        let target = Target { url: server.uri(), expected: 200 };
+        let result = probe.probe(&target).await;
+
+        assert_eq!(result.outcome, Outcome::Healthy { code: 200 });
+    }
+
+    #[test]
+    fn invalid_user_agent_is_rejected_when_building_client() {
+        let built = HttpProbe::with_user_agent(
+            Duration::from_secs(1),
+            Duration::from_secs(1),
+            "ugyldig\nheader",
+        );
+        assert!(built.is_err());
     }
 }
