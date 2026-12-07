@@ -1,0 +1,21 @@
+timeout_ms = 5000
+slow_after_ms = 800
+concurrency = 8
+# Valgfritt. Uten denne sendes "helsesjekker/<versjon>".
+# user_agent = "helsesjekker/0.1 (contact: you@example.com)"
+
+[[targets]]
+url = "https://example.com"
+expected = 200
+
+[[targets]]
+url = "https://httpbin.org/status/503"
+expected = 200
+
+[[targets]]
+url = "http://httpbin.org/redirect/1"
+expected = 302
+
+[[targets]]
+url = "https://does-not-exist.invalid"
+expected = 200
