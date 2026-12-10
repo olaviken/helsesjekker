@@ -34,7 +34,7 @@ pub fn exit_code(results: &[CheckResult]) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::ProbeError;
+    use crate::model::{ProbeError, Redirect};
 
     fn result(outcome: Outcome) -> CheckResult {
         CheckResult {
@@ -42,6 +42,7 @@ mod tests {
             outcome,
             latency_ms: 12,
             checked_at_unix_ms: 1_700_000_000_000,
+            redirects: vec![],
         }
     }
 
@@ -106,5 +107,24 @@ mod tests {
 
         assert_eq!(value[0]["status"], "unreachable");
         assert_eq!(value[0]["error"]["kind"], "timeout");
+    }
+
+    #[test]
+    fn json_includes_redirect_chain_only_when_present() {
+        let mut with = result(Outcome::Healthy { code: 200 });
+        with.redirects = vec![Redirect {
+            from: "http://a.test/".into(),
+            code: 301,
+            to: "https://a.test/".into(),
+        }];
+        let without = result(Outcome::Healthy { code: 200 });
+
+        let json = to_json(&[with, without]).unwrap();
+        let value: serde_json::Value = serde_json::from_str(&json).unwrap();
+
+        assert_eq!(value[0]["redirects"][0]["from"], "http://a.test/");
+        assert_eq!(value[0]["redirects"][0]["code"], 301);
+        assert_eq!(value[0]["redirects"][0]["to"], "https://a.test/");
+        assert!(value[1].get("redirects").is_none());
     }
 }

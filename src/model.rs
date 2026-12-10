@@ -40,14 +40,26 @@ pub enum ProbeError {
     Other(String),
 }
 
+/// Ett omdirigeringssteg som ble fulgt.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Redirect {
+    pub from: String,
+    pub code: u16,
+    pub to: String,
+}
+
 /// Resultatet av én sjekk.
 #[derive(Debug, Clone, Serialize)]
 pub struct CheckResult {
     pub url: String,
     #[serde(flatten)]
     pub outcome: Outcome,
+    /// Total tid for hele kjeden, inkludert eventuelle omdirigeringer.
     pub latency_ms: u64,
     pub checked_at_unix_ms: u64,
+    /// Omdirigeringer som ble fulgt, i rekkefølge. Utelates fra JSON når tom.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub redirects: Vec<Redirect>,
 }
 
 /// Ren funksjon uten I/O, enkel å teste.

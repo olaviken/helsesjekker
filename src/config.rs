@@ -17,6 +17,9 @@ pub struct Config {
     pub concurrency: usize,
     /// Valgfri `User-Agent`. Hvis den mangler, brukes standardverdien i `probe`.
     pub user_agent: Option<String>,
+    /// Hvor mange omdirigeringer som følges. 0 slår det av.
+    #[serde(default = "default_max_redirects")]
+    pub max_redirects: usize,
     pub targets: Vec<Target>,
 }
 
@@ -30,6 +33,10 @@ fn default_slow_after_ms() -> u64 {
 
 fn default_concurrency() -> usize {
     8
+}
+
+fn default_max_redirects() -> usize {
+    5
 }
 
 #[derive(Debug)]
@@ -139,6 +146,23 @@ mod tests {
         assert_eq!(cfg.slow_after_ms, 1000);
         assert_eq!(cfg.concurrency, 8);
         assert_eq!(cfg.user_agent, None);
+        assert_eq!(cfg.max_redirects, 5);
+    }
+
+    #[test]
+    fn parses_max_redirects() {
+        let cfg = Config::parse(
+            r#"
+            max_redirects = 0
+
+            [[targets]]
+            url = "https://example.com"
+            expected = 200
+            "#,
+        )
+        .unwrap();
+
+        assert_eq!(cfg.max_redirects, 0);
     }
 
     #[test]

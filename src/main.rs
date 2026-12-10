@@ -24,7 +24,7 @@ async fn main() -> ExitCode {
     let user_agent = config.user_agent.as_deref().unwrap_or(DEFAULT_USER_AGENT);
     let probe = match HttpProbe::with_user_agent(config.timeout(), config.slow_after(), user_agent)
     {
-        Ok(probe) => probe,
+        Ok(probe) => probe.with_max_redirects(config.max_redirects),
         Err(err) => {
             eprintln!("could not build HTTP client: {err}");
             return ExitCode::from(2);

@@ -50,6 +50,7 @@ mod tests {
                 outcome: Outcome::Healthy { code: target.expected },
                 latency_ms: 0,
                 checked_at_unix_ms: 0,
+                redirects: vec![],
             }
         }
     }
